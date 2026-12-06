@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>+decimas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cercana, de sala de clases, clara para estudiantes de liceo
+   IDEA: un registro de puntos tipo "fichas" de colores, como stickers de mérito pegados por asignatura
+   PICTURE: la app misma: formulario y tarjetas de colores por asignatura con el total grande
+   COLOUR and TYPE: índigo profundo de marca + un color fuerte por asignatura; Fredoka títulos, Nunito texto
+   LAYOUT: cabecera de marca, pestañas, una columna tranquila; tarjetas en grilla que se apila en móvil */
+:root{color-scheme:light dark;--bg:light-dark(#f7f7fb,#0f1020);--card:light-dark(#fff,#1a1c33);--ink:light-dark(#16142e,#eceafe);--soft:light-dark(#5c5a78,#a8a6c8);--line:light-dark(#e3e2ef,#2c2e4d);--brand:#3b2fd6;--brand2:light-dark(#ece9ff,#262264);--ok:#16a34a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:700}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding:0 max(4vw,14px)}
+.muted{color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--brand);color:#fff;padding:26px 0 0}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{width:56px;height:56px;border-radius:16px;background:#fff;color:var(--brand);display:grid;place-items:center;font:700 34px/1 Fredoka,sans-serif;box-shadow:0 4px 0 #1e168f}
+.top h1{font-size:clamp(34px,6vw,48px)}
+.top p{margin:4px 0 0;opacity:.85}
+.tabs{display:flex;gap:6px;margin-top:20px;overflow-x:auto}
+.tab{background:transparent;color:#fff;opacity:.8;border-radius:14px 14px 0 0;padding:0 18px;flex:none}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">+</div>
+      <div><h1>+decimas</h1><p>Décimas ganadas por tareas pedagógicas, ferias y muestras de especialidad</p></div>
+    </div>
+    <nav class="tabs" role="tablist" id="tabs">
+      <button class="tab" role="tab" data-v="consultar" aria-selected="true">Mis décimas</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+main{padding:24px 0 60px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,26px);margin-bottom:18px}
+.panel h2{font-size:24px;margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+input,select,textarea{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:light-dark(#fff,#12132a)}
+textarea{min-height:110px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--brand2);color:var(--ink);border:2px solid transparent;font-weight:700;min-height:44px}
+.chip[aria-pressed=true]{color:#fff;border-color:rgba(0,0,0,.15)}
+.qty{display:flex;align-items:center;gap:10px}
+.qty button{width:48px;padding:0;font-size:24px;background:var(--brand2);color:var(--ink)}
+.qty output{font:700 34px/1 Fredoka,sans-serif;min-width:3ch;text-align:center}
+.primary{background:var(--brand);color:#fff;padding:0 22px}
+.ghost{background:var(--brand2);color:var(--ink)}
+.danger{background:#dc2626;color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.note{font-size:14px;padding:12px 14px;border-radius:12px;background:var(--brand2);margin-top:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+</style>
+<main class="wrap">
+  <div id="estado" class="note">Cargando registros…</div>
+
+  <!-- CONSULTA (estudiantes) -->
+  <section id="v-consultar">
+    <div class="panel">
+      <h2>Busca tus décimas</h2>
+      <div class="grid2">
+        <div><label for="cCurso">Curso</label><select id="cCurso"></select></div>
+        <div><label for="cAlumno">Tu nombre</label><select id="cAlumno"><option value="">Elige tu nombre</option></select></div>
+      </div>
+    </div>
+    <div id="cRes"></div>
+  </section>
+
+  <!-- REGISTRAR (docente) -->
+  <section id="v-registrar" hidden>
+    <form class="panel" id="fReg" autocomplete="off">
+      <h2 id="fTitle">Registrar décimas</h2>
+      <div class="grid2">
+        <div><label for="rCurso">Curso</label><select id="rCurso"></select></div>
+        <div><label for="rAlumno">Estudiante</label><input id="rAlumno" list="dlAlumnos" placeholder="Nombre y apellido" required><datalist id="dlAlumnos"></datalist></div>
+      </div>
+      <label style="margin-top:16px">Asignatura</label>
+      <div class="chips" id="rAsig"></div>
+      <div class="grid2" style="margin-top:16px">
+        <div><label>Cantidad de décimas</label>
+          <div class="qty"><button type="button" id="qMenos" aria-label="Restar">−</button><output id="qVal">1</output><button type="button" id="qMas" aria-label="Sumar">+</button><span class="muted" id="qTxt">= 0,1 punto</span></div></div>
+        <div><label for="rFecha">Fecha</label><input type="date" id="rFecha" required></div>
+      </div>
+      <div class="grid2" style="margin-top:16px">
+        <div><label for="rMotivo">Motivo</label><select id="rMotivo">
+          <option>Tarea pedagógica</option><option>Feria</option><option>Muestra externa</option><option>Participación destacada</option><option>Otro</option></select></div>
+        <div><label for="rDet">Detalle (opcional)</label><input id="rDet" maxlength="120" placeholder="Ej: Feria tecnológica comunal"></div>
+      </div>
+      <div class="row"><button class="primary" type="submit" id="bGuardar">Guardar décimas</button><button class="ghost" type="button" id="bCancelar" hidden>Cancelar edición</button></div>
+    </form>
+    <details class="panel">
+      <summary style="cursor:pointer;font-weight:800">Cargar lista de estudiantes de un curso</summary>
+      <p class="muted">Pega un nombre por línea. Así aparecerán en la lista para que cada estudiante se encuentre, aunque todavía no tenga décimas.</p>
+      <div class="grid2"><div><label for="lCurso">Curso</label><select id="lCurso"></select></div></div>
+      <label for="lNombres" style="margin-top:12px">Nombres</label><textarea id="lNombres" placeholder="Ana Pérez&#10;Benjamín Soto"></textarea>
+      <div class="row"><button class="primary" type="button" id="bLista">Guardar lista</button></div>
+    </details>
+  </section>
+
+  <!-- RESUMEN (docente) -->
+  <section id="v-resumen" hidden>
+    <div class="panel">
+      <h2>Resumen y registros</h2>
+      <div class="grid2">
+        <div><label for="sCurso">Curso</label><select id="sCurso"></select></div>
+        <div><label for="sAsig">Asignatura</label><select id="sAsig"></select></div>
+        <div><label for="sBus">Buscar estudiante</label><input id="sBus" placeholder="Nombre"></div>
+      </div>
+      <div class="row"><button class="ghost" id="bCopiar">Copiar resumen</button><span class="muted" id="sCount"></span></div>
+    </div>
+    <div id="sTabla"></div>
+    <div id="sLog"></div>
+  </section>
+</main>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;margin-bottom:18px}
+.sc{border-radius:18px;padding:18px;color:#fff;background:var(--c);box-shadow:0 5px 0 color-mix(in srgb,var(--c) 70%,#000);position:relative;overflow:hidden}
+.sc::after{content:"";position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.14)}
+.sc h3{font-size:18px;font-weight:600}
+.sc .big{font:700 clamp(40px,8vw,54px)/1 Fredoka,sans-serif;margin-top:10px}
+.sc small{display:block;opacity:.9;font-weight:700}
+.total{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.total b{font:700 40px/1 Fredoka,sans-serif;color:var(--brand)}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.hist .amt{font:700 20px Fredoka,sans-serif;color:var(--c);white-space:nowrap}
+.tag{display:inline-block;font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ink);border:1.5px solid var(--c)}
+.acts{display:flex;gap:6px}
+.acts button{min-height:40px;padding:0 12px;font-size:14px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap;font-weight:800}
+.empty{text-align:center;padding:30px 10px}
+</style>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const CURSOS={
+ "3° Programación":["Programación y base de datos","Sistemas operativos","Taller de Excel","Instalación de equipos"],
+ "4° Programación":["Desarrollo de aplicaciones web","Programación orientada a objetos","Análisis experiencia empresas"],
+ "3° Administración":["Utilización de información contable"],
+ "3° OP":["Taller de Excel"]};
+const COLOR={"Programación y base de datos":"#2563eb","Sistemas operativos":"#0d9488","Taller de Excel":"#15803d","Instalación de equipos":"#ea580c",
+ "Desarrollo de aplicaciones web":"#db2777","Programación orientada a objetos":"#7c3aed","Análisis experiencia empresas":"#b45309","Utilización de información contable":"#be123c"};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>String(s||"").trim().replace(/\s+/g," ");
+const key=s=>norm(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+const pts=n=>(n/10).toFixed(1).replace(".",",");
+const dec=n=>n+(n===1?" décima":" décimas");
+const hoy=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fFecha=s=>{const[y,m,d]=String(s||"").split("-");return d?d+"/"+m+"/"+y:""};
+const toast=t=>{const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2200)};
+const opts=(arr,sel,first)=>(first?`<option value="">${esc(first)}</option>`:"")+arr.map(a=>`<option${a===sel?" selected":""}>${esc(a)}</option>`).join("");
+
+let db=null,owner=false,REG=[],ALU=[],editId=null,asigSel="",qty=1;
+
+/* ---------- pestañas ---------- */
+function show(v){document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.v===v));
+ ["consultar","registrar","resumen"].forEach(x=>$("#v-"+x).hidden=x!==v);}
+$("#tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(b)show(b.dataset.v)});
+
+/* ---------- selects de curso ---------- */
+const cursos=Object.keys(CURSOS);
+["#cCurso","#rCurso","#lCurso"].forEach(s=>$(s).innerHTML=opts(cursos));
+$("#sCurso").innerHTML=opts(cursos,"","Todos los cursos");
+$("#rFecha").value=hoy();
+
+/* ---------- datos ---------- */
+function snapDocs(snap){const arr=snap?.docs||(Array.isArray(snap)?snap:[]);
+ return arr.map(d=>({id:d.id,...(typeof d.data==="function"?d.data():(d.data||d))}));}
+function alumnosDe(curso){const m=new Map();
+ ALU.filter(a=>a.curso===curso).forEach(a=>m.set(key(a.nombre),norm(a.nombre)));
+ REG.filter(r=>r.curso===curso).forEach(r=>{if(!m.has(key(r.estudiante)))m.set(key(r.estudiante),norm(r.estudiante))});
+ return [...m.values()].sort((a,b)=>a.localeCompare(b,"es"));}
+
+/* ---------- vista estudiante ---------- */
+function renderConsulta(){
+ const c=$("#cCurso").value,prev=$("#cAlumno").value;
+ const list=alumnosDe(c);
+ $("#cAlumno").innerHTML=opts(list,prev,list.length?"Elige tu nombre":"Aún no hay estudiantes en este curso");
+ const al=$("#cAlumno").value,out=$("#cRes");
+ if(!al){out.innerHTML="";return}
+ const mis=REG.filter(r=>r.curso===c&&key(r.estudiante)===key(al)).sort((a,b)=>String(b.fecha).localeCompare(a.fecha));
+ if(!mis.length){out.innerHTML=`<div class="panel empty"><h3>Todavía no tienes décimas</h3><p class="muted">Participa en tareas, ferias o muestras para ganar las primeras.</p></div>`;return}
+ const tot=mis.reduce((s,r)=>s+(+r.cantidad||0),0);
+ const porA=CURSOS[c].map(a=>({a,n:mis.filter(r=>r.asignatura===a).reduce((s,r)=>s+(+r.cantidad||0),0)})).filter(x=>x.n>0);
+ out.innerHTML=`<div class="total"><b>${tot}</b><span class="muted">${tot===1?"décima en total":"décimas en total"} · ${esc(al)}</span></div>
+ <div class="cards">${porA.map(x=>`<div class="sc" style="--c:${COLOR[x.a]}"><h3>${esc(x.a)}</h3><div class="big">+${x.n}</div><small>${dec(x.n)} = ${pts(x.n)} punto en la nota</small></div>`).join("")}</div>
+ <div class="panel"><h2>Historial</h2><ul class="hist">${mis.map(r=>itemHTML(r,false)).join("")}</ul></div>`;
+}
+function itemHTML(r,acts){const c=COLOR[r.asignatura]||"#64748b";
+ return `<li style="--c:${c}"><span class="dot"></span><div><span class="tag">${esc(r.asignatura)}</span>
+ <div style="margin-top:4px;font-weight:700">${acts?esc(r.estudiante)+" · ":""}${esc(r.motivo)}${r.detalle?": "+esc(r.detalle):""}</div>
+ <div class="muted" style="font-size:14px">${esc(fFecha(r.fecha))}${acts?" · "+esc(r.curso):""}</div>
+ ${acts?`<div class="acts" style="margin-top:8px"><button class="ghost" data-ed="${esc(r.id)}">Editar</button><button class="ghost" data-del="${esc(r.id)}">Eliminar</button></div>`:""}</div>
+ <span class="amt">+${esc(r.cantidad)}</span></li>`}
+$("#cCurso").addEventListener("change",()=>{$("#cAlumno").value="";renderConsulta()});
+$("#cAlumno").addEventListener("change",renderConsulta);
+
+/* ---------- registrar ---------- */
+function renderAsig(){const c=$("#rCurso").value,list=CURSOS[c];
+ if(!list.includes(asigSel))asigSel=list[0];
+ $("#rAsig").innerHTML=list.map(a=>`<button type="button" class="chip" data-a="${esc(a)}" aria-pressed="${a===asigSel}" style="${a===asigSel?"background:"+COLOR[a]:""}">${esc(a)}</button>`).join("");
+ $("#dlAlumnos").innerHTML=alumnosDe(c).map(n=>`<option value="${esc(n)}">`).join("");}
+$("#rAsig").addEventListener("click",e=>{const b=e.target.closest(".chip");if(b){asigSel=b.dataset.a;renderAsig()}});
+$("#rCurso").addEventListener("change",renderAsig);
+function setQty(n){qty=Math.max(1,Math.min(20,n));$("#qVal").textContent=qty;$("#qTxt").textContent="= "+pts(qty)+" punto"}
+$("#qMenos").onclick=()=>setQty(qty-1);$("#qMas").onclick=()=>setQty(qty+1);
+function resetForm(){editId=null;$("#rAlumno").value="";$("#rDet").value="";setQty(1);$("#rFecha").value=hoy();
+ $("#fTitle").textContent="Registrar décimas";$("#bGuardar").textContent="Guardar décimas";$("#bCancelar").hidden=true}
+$("#bCancelar").onclick=resetForm;
+$("#fReg").addEventListener("submit",async e=>{e.preventDefault();
+ if(!db){toast("Sin conexión a la base de datos");return}
+ const data={curso:$("#rCurso").value,estudiante:norm($("#rAlumno").value),asignatura:asigSel,cantidad:qty,
+  motivo:$("#rMotivo").value,detalle:norm($("#rDet").value),fecha:$("#rFecha").value||hoy(),creado:Date.now()};
+ if(!data.estudiante){toast("Escribe el nombre del estudiante");return}
+ const id=editId||("d"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+ $("#bGuardar").disabled=true;
+ try{await db.collection("decimas").doc(id).set(data);toast(editId?"Registro actualizado":`+${qty} para ${data.estudiante}`);resetForm()}
+ catch(err){toast("No se pudo guardar: "+(err?.message||"error"))}
+ $("#bGuardar").disabled=false;});
+$("#bLista").onclick=async()=>{if(!db)return;const c=$("#lCurso").value;
+ const ns=[...new Set($("#lNombres").value.split("\n").map(norm).filter(Boolean))];
+ if(!ns.length){toast("Pega al menos un nombre");return}
+ try{for(const n of ns){const id=(c+"-"+key(n)).replace(/[^a-z0-9]+/gi,"-");await db.collection("alumnos").doc(id).set({curso:c,nombre:n})}
+  $("#lNombres").value="";toast(ns.length+" estudiantes guardados en "+c)}catch(err){toast("No se pudo guardar la lista")}};
+
+/* ---------- resumen ---------- */
+function asigOpts(){const c=$("#sCurso").value,prev=$("#sAsig").value;
+ const list=c?CURSOS[c]:Object.keys(COLOR);$("#sAsig").innerHTML=opts(list,prev,"Todas las asignaturas")}
+function filtrados(){const c=$("#sCurso").value,a=$("#sAsig").value,q=key($("#sBus").value);
+ return REG.filter(r=>(!c||r.curso===c)&&(!a||r.asignatura===a)&&(!q||key(r.estudiante).includes(q)))}
+function resumenRows(){const m=new Map();
+ filtrados().forEach(r=>{const k=r.curso+"|"+key(r.estudiante)+"|"+r.asignatura;const o=m.get(k)||{curso:r.curso,est:norm(r.estudiante),asig:r.asignatura,n:0};o.n+=+r.cantidad||0;m.set(k,o)});
+ return [...m.values()].sort((a,b)=>a.curso.localeCompare(b.curso)||a.est.localeCompare(b.est,"es")||a.asig.localeCompare(b.asig))}
+function renderResumen(){asigOpts();const rows=resumenRows(),log=filtrados().sort((a,b)=>String(b.fecha).localeCompare(a.fecha)||(b.creado||0)-(a.creado||0));
+ $("#sCount").textContent=log.length+(log.length===1?" registro":" registros");
+ $("#sTabla").innerHTML=rows.length?`<div class="panel"><h2>Totales por estudiante</h2><table class="stack"><thead><tr><th>Estudiante</th><th>Curso</th><th>Asignatura</th><th class="n">Décimas</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr style="--c:${COLOR[r.asig]}"><td><b>${esc(r.est)}</b></td><td>${esc(r.curso)}</td><td><span class="tag">${esc(r.asig)}</span></td><td class="n">+${r.n} (${pts(r.n)})</td></tr>`).join("")}</tbody></table></div>`
+  :`<div class="panel empty"><h3>Sin registros con estos filtros</h3><p class="muted">Registra décimas en la pestaña Registrar.</p></div>`;
+ $("#sLog").innerHTML=log.length?`<div class="panel"><h2>Registros</h2><ul class="hist">${log.map(r=>itemHTML(r,true)).join("")}</ul></div>`:"";}
+["#sCurso","#sAsig"].forEach(s=>$(s).addEventListener("change",renderResumen));$("#sBus").addEventListener("input",renderResumen);
+$("#sLog").addEventListener("click",async e=>{const ed=e.target.closest("[data-ed]"),del=e.target.closest("[data-del]");
+ if(ed){const r=REG.find(x=>x.id===ed.dataset.ed);if(!r)return;editId=r.id;$("#rCurso").value=r.curso;asigSel=r.asignatura;renderAsig();
+  $("#rAlumno").value=r.estudiante;setQty(+r.cantidad||1);$("#rFecha").value=r.fecha;$("#rMotivo").value=r.motivo;$("#rDet").value=r.detalle||"";
+  $("#fTitle").textContent="Editar registro";$("#bGuardar").textContent="Guardar cambios";$("#bCancelar").hidden=false;show("registrar");scrollTo(0,0)}
+ if(del){if(del.dataset.sure!=="1"){del.dataset.sure="1";del.textContent="¿Seguro? Toca otra vez";del.className="danger";return}
+  try{await db.collection("decimas").doc(del.dataset.del).delete();toast("Registro eliminado")}catch(err){toast("No se pudo eliminar")}}});
+$("#bCopiar").onclick=async()=>{const t="Estudiante\tCurso\tAsignatura\tDécimas\n"+resumenRows().map(r=>[r.est,r.curso,r.asig,r.n].join("\t")).join("\n");
+ try{await navigator.clipboard.writeText(t);toast("Resumen copiado (se pega en Excel)")}catch{toast("No se pudo copiar")}};
+
+function renderAll(){renderConsulta();if(owner){renderAsig();renderResumen()}}
+renderAsig();setQty(1);renderConsulta();
+
+/* ---------- conexión ---------- */
+(async()=>{
+ const est=$("#estado");
+ const timer=setTimeout(()=>{if(!REG.length)est.textContent="Está tardando en cargar. Revisa tu conexión."},10000);
+ try{
+  db=await claude.use("db");const user=await claude.use("user");
+  owner=(await user?.isOwner())??false;
+  if(!db){clearTimeout(timer);est.textContent="Inicia sesión en Claude para ver las décimas.";return}
+  if(owner){$("#tabs").insertAdjacentHTML("beforeend",'<button class="tab" role="tab" data-v="registrar" aria-selected="false">Registrar</button><button class="tab" role="tab" data-v="resumen" aria-selected="false">Resumen</button>');show("registrar")}
+  let a=false,b=false;const ready=()=>{if(a&&b){clearTimeout(timer);est.hidden=true}};
+  db.collection("decimas").onSnapshot(s=>{REG=snapDocs(s);a=true;ready();renderAll()},()=>{clearTimeout(timer);est.textContent="No se pudieron leer las décimas."});
+  db.collection("alumnos").onSnapshot(s=>{ALU=snapDocs(s);b=true;ready();renderAll()},()=>{b=true;ready()});
+ }catch(err){clearTimeout(timer);est.textContent="No se pudo conectar con la base de datos."}
+})();
+}
+</script>
+</body>
+</html>
