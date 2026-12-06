@@ -109,11 +109,12 @@ textarea{min-height:110px;resize:vertical}
       <div class="row"><button class="primary" type="submit" id="bGuardar">Guardar décimas</button><button class="ghost" type="button" id="bCancelar" hidden>Cancelar edición</button></div>
     </form>
     <details class="panel">
-      <summary style="cursor:pointer;font-weight:800">Cargar lista de estudiantes de un curso</summary>
+      <summary style="cursor:pointer;font-weight:800">Lista de estudiantes por curso</summary>
       <p class="muted">Pega un nombre por línea. Así aparecerán en la lista para que cada estudiante se encuentre, aunque todavía no tenga décimas.</p>
       <div class="grid2"><div><label for="lCurso">Curso</label><select id="lCurso"></select></div></div>
       <label for="lNombres" style="margin-top:12px">Nombres</label><textarea id="lNombres" placeholder="Ana Pérez&#10;Benjamín Soto"></textarea>
-      <div class="row"><button class="primary" type="button" id="bLista">Guardar lista</button></div>
+      <div class="row"><button class="primary" type="button" id="bLista">Guardar lista</button><span class="muted" id="lProg" role="status"></span></div>
+      <div id="lInfo"></div>
     </details>
   </section>
 
@@ -153,6 +154,9 @@ table{width:100%;border-collapse:collapse}
 th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
 td.n,th.n{text-align:right;white-space:nowrap;font-weight:800}
 .empty{text-align:center;padding:30px 10px}
+.alist{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:6px}
+.alist li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;border:1px solid var(--line);border-radius:10px}
+.alist button{min-height:36px;padding:0 10px;font-size:14px;background:var(--brand2);color:var(--ink)}
 </style>
 <div class="toast" id="toast" role="status"></div>
 
@@ -264,11 +268,26 @@ $("#fReg").addEventListener("submit",async e=>{e.preventDefault();
  try{await store.save("decimas",id,data);toast(editId?"Registro actualizado":`+${qty} para ${data.estudiante}`);resetForm()}
  catch(err){toast("No se pudo guardar: "+(err?.message||"error"))}
  $("#bGuardar").disabled=false;});
-$("#bLista").onclick=async()=>{if(!store)return;const c=$("#lCurso").value;
- const ns=[...new Set($("#lNombres").value.split("\n").map(norm).filter(Boolean))];
- if(!ns.length){toast("Pega al menos un nombre");return}
- try{for(const n of ns){const id=(c+"-"+key(n)).replace(/[^a-z0-9]+/gi,"-");await store.save("alumnos",id,{curso:c,nombre:n})}
-  $("#lNombres").value="";toast(ns.length+" estudiantes guardados en "+c)}catch(err){toast("No se pudo guardar la lista")}};
+const aId=(c,n)=>(c+"-"+key(n)).replace(/[^a-z0-9]+/gi,"-");
+function renderLista(){const c=$("#lCurso").value,al=ALU.filter(a=>a.curso===c).sort((a,b)=>norm(a.nombre).localeCompare(norm(b.nombre),"es"));
+ $("#lInfo").innerHTML=`<p style="margin:16px 0 0;font-weight:800">${al.length} ${al.length===1?"estudiante guardado":"estudiantes guardados"} en ${esc(c)}</p>`+
+  (al.length?`<ul class="alist">${al.map(a=>`<li><span>${esc(a.nombre)}</span><button type="button" data-qa="${esc(a.id)}">Quitar</button></li>`).join("")}</ul>`:"");}
+$("#lCurso").addEventListener("change",renderLista);
+$("#lInfo").addEventListener("click",async e=>{const b=e.target.closest("[data-qa]");if(!b)return;
+ if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="¿Quitar?";b.className="danger";return}
+ const id=b.dataset.qa;b.disabled=true;try{await store.remove("alumnos",id);toast("Estudiante quitado")}catch(err){toast("No se pudo quitar");b.disabled=false}});
+$("#bLista").onclick=async()=>{if(!store)return;const c=$("#lCurso").value,btn=$("#bLista"),prog=$("#lProg");
+ const ya=new Set(ALU.filter(a=>a.curso===c).map(a=>key(a.nombre)));
+ const todos=[...new Set($("#lNombres").value.split("\n").map(norm).filter(Boolean))];
+ const ns=todos.filter(n=>!ya.has(key(n)));
+ if(!todos.length){toast("Pega al menos un nombre");return}
+ if(!ns.length){toast("Esos estudiantes ya estaban en la lista");$("#lNombres").value="";return}
+ btn.disabled=true;let ok=0;
+ for(const n of ns){prog.textContent=`Guardando ${ok+1} de ${ns.length}…`;const id=aId(c,n),d={curso:c,nombre:n};
+  try{await store.save("alumnos",id,d);ok++}catch(err){}}
+ btn.disabled=false;prog.textContent="";$("#lNombres").value="";
+ const rep=todos.length-ns.length;
+ toast(ok===ns.length?`Listo: ${ok} estudiantes guardados en ${c}`+(rep?` (${rep} ya estaban)`:""):`Se guardaron ${ok} de ${ns.length}. Intenta de nuevo con los que faltan.`);renderLista()};
 
 /* ---------- resumen ---------- */
 function asigOpts(){const c=$("#sCurso").value,prev=$("#sAsig").value;
@@ -294,7 +313,7 @@ $("#sLog").addEventListener("click",async e=>{const ed=e.target.closest("[data-e
 $("#bCopiar").onclick=async()=>{const t="Estudiante\tCurso\tAsignatura\tDécimas\n"+resumenRows().map(r=>[r.est,r.curso,r.asig,r.n].join("\t")).join("\n");
  try{await navigator.clipboard.writeText(t);toast("Resumen copiado (se pega en Excel)")}catch{toast("No se pudo copiar")}};
 
-function renderAll(){renderConsulta();if(owner){renderAsig();renderResumen()}}
+function renderAll(){renderConsulta();if(owner){renderAsig();renderResumen();renderLista()}}
 renderAsig();setQty(1);renderConsulta();
 
 /* ---------- conexión ---------- */
