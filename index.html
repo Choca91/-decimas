@@ -156,6 +156,27 @@ td.n,th.n{text-align:right;white-space:nowrap;font-weight:800}
 </style>
 <div class="toast" id="toast" role="status"></div>
 
+<style>
+.foot{text-align:center;padding:0 0 40px}
+.foot button{background:transparent;color:var(--soft);text-decoration:underline;font-weight:600}
+.modal{position:fixed;inset:0;background:rgba(10,8,30,.55);display:grid;place-items:center;padding:16px;z-index:8}
+.modal[hidden]{display:none}
+.modal .panel{width:min(420px,100%);margin:0}
+.err{color:#dc2626;font-weight:700;font-size:14px;min-height:1.4em;margin-top:10px}
+</style>
+<footer class="foot" id="foot" hidden><button type="button" id="bDocente">Ingreso docente</button></footer>
+<div class="modal" id="mLogin" hidden>
+  <form class="panel" id="fLogin">
+    <h2>Ingreso docente</h2>
+    <label for="lEmail">Correo</label><input id="lEmail" type="email" autocomplete="username" required>
+    <label for="lPass" style="margin-top:12px">Contraseña</label><input id="lPass" type="password" autocomplete="current-password" required>
+    <div class="err" id="lErr"></div>
+    <div class="row"><button class="primary" type="submit">Entrar</button><button class="ghost" type="button" id="bCerrarLogin">Cancelar</button></div>
+  </form>
+</div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+
 <script>
 {
 const CURSOS={
@@ -176,7 +197,7 @@ const fFecha=s=>{const[y,m,d]=String(s||"").split("-");return d?d+"/"+m+"/"+y:""
 const toast=t=>{const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2200)};
 const opts=(arr,sel,first)=>(first?`<option value="">${esc(first)}</option>`:"")+arr.map(a=>`<option${a===sel?" selected":""}>${esc(a)}</option>`).join("");
 
-let db=null,owner=false,REG=[],ALU=[],editId=null,asigSel="",qty=1;
+let store=null,owner=false,REG=[],ALU=[],editId=null,asigSel="",qty=1;
 
 /* ---------- pestañas ---------- */
 function show(v){document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.v===v));
@@ -234,19 +255,19 @@ function resetForm(){editId=null;$("#rAlumno").value="";$("#rDet").value="";setQ
  $("#fTitle").textContent="Registrar décimas";$("#bGuardar").textContent="Guardar décimas";$("#bCancelar").hidden=true}
 $("#bCancelar").onclick=resetForm;
 $("#fReg").addEventListener("submit",async e=>{e.preventDefault();
- if(!db){toast("Sin conexión a la base de datos");return}
+ if(!store){toast("Sin conexión a la base de datos");return}
  const data={curso:$("#rCurso").value,estudiante:norm($("#rAlumno").value),asignatura:asigSel,cantidad:qty,
   motivo:$("#rMotivo").value,detalle:norm($("#rDet").value),fecha:$("#rFecha").value||hoy(),creado:Date.now()};
  if(!data.estudiante){toast("Escribe el nombre del estudiante");return}
  const id=editId||("d"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
  $("#bGuardar").disabled=true;
- try{await db.collection("decimas").doc(id).set(data);toast(editId?"Registro actualizado":`+${qty} para ${data.estudiante}`);resetForm()}
+ try{await store.save("decimas",id,data);toast(editId?"Registro actualizado":`+${qty} para ${data.estudiante}`);resetForm()}
  catch(err){toast("No se pudo guardar: "+(err?.message||"error"))}
  $("#bGuardar").disabled=false;});
-$("#bLista").onclick=async()=>{if(!db)return;const c=$("#lCurso").value;
+$("#bLista").onclick=async()=>{if(!store)return;const c=$("#lCurso").value;
  const ns=[...new Set($("#lNombres").value.split("\n").map(norm).filter(Boolean))];
  if(!ns.length){toast("Pega al menos un nombre");return}
- try{for(const n of ns){const id=(c+"-"+key(n)).replace(/[^a-z0-9]+/gi,"-");await db.collection("alumnos").doc(id).set({curso:c,nombre:n})}
+ try{for(const n of ns){const id=(c+"-"+key(n)).replace(/[^a-z0-9]+/gi,"-");await store.save("alumnos",id,{curso:c,nombre:n})}
   $("#lNombres").value="";toast(ns.length+" estudiantes guardados en "+c)}catch(err){toast("No se pudo guardar la lista")}};
 
 /* ---------- resumen ---------- */
@@ -269,7 +290,7 @@ $("#sLog").addEventListener("click",async e=>{const ed=e.target.closest("[data-e
   $("#rAlumno").value=r.estudiante;setQty(+r.cantidad||1);$("#rFecha").value=r.fecha;$("#rMotivo").value=r.motivo;$("#rDet").value=r.detalle||"";
   $("#fTitle").textContent="Editar registro";$("#bGuardar").textContent="Guardar cambios";$("#bCancelar").hidden=false;show("registrar");scrollTo(0,0)}
  if(del){if(del.dataset.sure!=="1"){del.dataset.sure="1";del.textContent="¿Seguro? Toca otra vez";del.className="danger";return}
-  try{await db.collection("decimas").doc(del.dataset.del).delete();toast("Registro eliminado")}catch(err){toast("No se pudo eliminar")}}});
+  try{await store.remove("decimas",del.dataset.del);toast("Registro eliminado")}catch(err){toast("No se pudo eliminar")}}});
 $("#bCopiar").onclick=async()=>{const t="Estudiante\tCurso\tAsignatura\tDécimas\n"+resumenRows().map(r=>[r.est,r.curso,r.asig,r.n].join("\t")).join("\n");
  try{await navigator.clipboard.writeText(t);toast("Resumen copiado (se pega en Excel)")}catch{toast("No se pudo copiar")}};
 
@@ -277,19 +298,53 @@ function renderAll(){renderConsulta();if(owner){renderAsig();renderResumen()}}
 renderAsig();setQty(1);renderConsulta();
 
 /* ---------- conexión ---------- */
-(async()=>{
- const est=$("#estado");
- const timer=setTimeout(()=>{if(!REG.length)est.textContent="Está tardando en cargar. Revisa tu conexión."},10000);
- try{
-  db=await claude.use("db");const user=await claude.use("user");
-  owner=(await user?.isOwner())??false;
-  if(!db){clearTimeout(timer);est.textContent="Inicia sesión en Claude para ver las décimas.";return}
-  if(owner){$("#tabs").insertAdjacentHTML("beforeend",'<button class="tab" role="tab" data-v="registrar" aria-selected="false">Registrar</button><button class="tab" role="tab" data-v="resumen" aria-selected="false">Resumen</button>');show("registrar")}
-  let a=false,b=false;const ready=()=>{if(a&&b){clearTimeout(timer);est.hidden=true}};
-  db.collection("decimas").onSnapshot(s=>{REG=snapDocs(s);a=true;ready();renderAll()},()=>{clearTimeout(timer);est.textContent="No se pudieron leer las décimas."});
-  db.collection("alumnos").onSnapshot(s=>{ALU=snapDocs(s);b=true;ready();renderAll()},()=>{b=true;ready()});
- }catch(err){clearTimeout(timer);est.textContent="No se pudo conectar con la base de datos."}
-})();
+const est=$("#estado");
+function setOwner(v){owner=v;document.querySelectorAll('.tab[data-v="registrar"],.tab[data-v="resumen"],.tab[data-v="salir"]').forEach(t=>t.remove());
+ if(v){$("#tabs").insertAdjacentHTML("beforeend",'<button class="tab" role="tab" data-v="registrar" aria-selected="false">Registrar</button><button class="tab" role="tab" data-v="resumen" aria-selected="false">Resumen</button>'+(store?.logout?'<button class="tab" type="button" data-v="salir" aria-selected="false">Cerrar sesión</button>':''));show("registrar")}
+ else show("consultar");
+ $("#foot").hidden=v||!store?.login;renderAll()}
+let listos={};
+function vigilar(){const timer=setTimeout(()=>{if(!listos.decimas)est.textContent="Está tardando en cargar. Revisa tu conexión."},10000);
+ const ok=t=>{listos[t]=true;if(listos.decimas&&listos.alumnos){clearTimeout(timer);est.hidden=true}};
+ store.watch("decimas",rows=>{REG=rows;ok("decimas");renderAll()},()=>{clearTimeout(timer);est.hidden=false;est.textContent="No se pudieron leer las décimas."});
+ store.watch("alumnos",rows=>{ALU=rows;ok("alumnos");renderAll()},()=>ok("alumnos"));}
+
+/* Supabase (Vercel u otro hosting) */
+async function conSupabase(cfg){
+ const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+ const loaders={};
+ store={
+  async save(t,id,data){const{error}=await sb.from(t).upsert({id,...data});if(error)throw error;loaders[t]?.()},
+  async remove(t,id){const{error}=await sb.from(t).delete().eq("id",id);if(error)throw error;loaders[t]?.()},
+  watch(t,cb,onErr){const load=async()=>{const{data,error}=await sb.from(t).select("*");if(error){onErr?.(error);return}cb(data||[])};
+   loaders[t]=load;load();sb.channel("rt-"+t).on("postgres_changes",{event:"*",schema:"public",table:t},load).subscribe()},
+  async login(e,p){const{error}=await sb.auth.signInWithPassword({email:e,password:p});if(error)throw error},
+  async logout(){await sb.auth.signOut()}};
+ const{data}=await sb.auth.getSession();
+ setOwner(!!data.session);
+ sb.auth.onAuthStateChange((_e,s)=>{if(!!s!==owner)setOwner(!!s)});
+ vigilar();}
+
+/* Artifact de Claude */
+async function conClaude(){
+ if(!window.claude?.use){est.textContent="Falta configurar la base de datos (config.js).";return}
+ const db=await claude.use("db"),user=await claude.use("user");
+ if(!db){est.textContent="Inicia sesión en Claude para ver las décimas.";return}
+ const docs=s=>(s?.docs||(Array.isArray(s)?s:[])).map(d=>({id:d.id,...(typeof d.data==="function"?d.data():(d.data||d))}));
+ store={save:(t,id,data)=>db.collection(t).doc(id).set(data),remove:(t,id)=>db.collection(t).doc(id).delete(),
+  watch:(t,cb,onErr)=>db.collection(t).onSnapshot(s=>cb(docs(s)),onErr)};
+ setOwner((await user?.isOwner())??false);vigilar();}
+
+$("#tabs").addEventListener("click",async e=>{if(e.target.closest('[data-v="salir"]')){await store.logout();toast("Sesión cerrada")}});
+$("#bDocente").onclick=()=>{$("#mLogin").hidden=false;$("#lErr").textContent="";$("#lEmail").focus()};
+$("#bCerrarLogin").onclick=()=>$("#mLogin").hidden=true;
+$("#fLogin").addEventListener("submit",async e=>{e.preventDefault();$("#lErr").textContent="";
+ try{await store.login($("#lEmail").value.trim(),$("#lPass").value);$("#mLogin").hidden=true;$("#lPass").value="";toast("Bienvenido/a")}
+ catch(err){$("#lErr").textContent="Correo o contraseña incorrectos."}});
+
+(async()=>{try{const cfg=window.MASDECIMAS_CONFIG;
+ if(cfg?.supabaseUrl&&cfg?.supabaseAnonKey&&window.supabase)await conSupabase(cfg);else await conClaude();}
+ catch(err){est.textContent="No se pudo conectar con la base de datos."}})();
 }
 </script>
 </body>
