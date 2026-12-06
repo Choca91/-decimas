@@ -92,7 +92,7 @@ textarea{min-height:110px;resize:vertical}
       <h2 id="fTitle">Registrar décimas</h2>
       <div class="grid2">
         <div><label for="rCurso">Curso</label><select id="rCurso"></select></div>
-        <div><label for="rAlumno">Estudiante</label><input id="rAlumno" list="dlAlumnos" placeholder="Nombre y apellido" required><datalist id="dlAlumnos"></datalist></div>
+        <div><label for="rAlumno">Estudiante</label><div class="sugw"><input id="rAlumno" placeholder="Escribe parte del nombre" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="rSug" aria-expanded="false"><ul id="rSug" class="sug" role="listbox" hidden></ul></div></div>
       </div>
       <label style="margin-top:16px">Asignatura</label>
       <div class="chips" id="rAsig"></div>
@@ -154,6 +154,11 @@ table{width:100%;border-collapse:collapse}
 th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
 td.n,th.n{text-align:right;white-space:nowrap;font-weight:800}
 .empty{text-align:center;padding:30px 10px}
+.sugw{position:relative}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;list-style:none;margin:0;padding:4px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.15);max-height:260px;overflow-y:auto}
+.sug li{padding:11px 12px;border-radius:8px;cursor:pointer;min-height:44px}
+.sug li:hover,.sug li[aria-selected=true]{background:var(--brand2)}
+.sug .nuevo{color:var(--soft);font-style:italic}
 .alist{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:6px}
 .alist li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;border:1px solid var(--line);border-radius:10px}
 .alist button{min-height:36px;padding:0 10px;font-size:14px;background:var(--brand2);color:var(--ink)}
@@ -250,7 +255,25 @@ $("#cAlumno").addEventListener("change",renderConsulta);
 function renderAsig(){const c=$("#rCurso").value,list=CURSOS[c];
  if(!list.includes(asigSel))asigSel=list[0];
  $("#rAsig").innerHTML=list.map(a=>`<button type="button" class="chip" data-a="${esc(a)}" aria-pressed="${a===asigSel}" style="${a===asigSel?"background:"+COLOR[a]:""}">${esc(a)}</button>`).join("");
- $("#dlAlumnos").innerHTML=alumnosDe(c).map(n=>`<option value="${esc(n)}">`).join("");}
+ renderSug(false);}
+let sugI=-1;
+function renderSug(open){const inp=$("#rAlumno"),ul=$("#rSug"),q=key(inp.value);
+ if(!open&&ul.hidden)return;
+ const words=q.split(" ").filter(Boolean);
+ const list=alumnosDe($("#rCurso").value).filter(n=>{const k=key(n);return words.every(w=>k.includes(w))});
+ if(!list.length&&!q){ul.hidden=true;inp.setAttribute("aria-expanded","false");return}
+ const exact=list.some(n=>key(n)===q);
+ ul.innerHTML=list.slice(0,40).map((n,i)=>`<li role="option" data-n="${esc(n)}" aria-selected="${i===sugI}">${esc(n)}</li>`).join("")+(q&&!exact?`<li class="nuevo" role="option" data-n="${esc(norm(inp.value))}">Usar «${esc(norm(inp.value))}» (estudiante nuevo)</li>`:"");
+ ul.hidden=false;inp.setAttribute("aria-expanded","true");}
+function elegir(n){$("#rAlumno").value=n;$("#rSug").hidden=true;$("#rAlumno").setAttribute("aria-expanded","false");sugI=-1}
+$("#rAlumno").addEventListener("input",()=>{sugI=-1;renderSug(true)});
+$("#rAlumno").addEventListener("focus",()=>renderSug(true));
+$("#rAlumno").addEventListener("keydown",e=>{const li=[...$("#rSug").querySelectorAll("li")];if($("#rSug").hidden||!li.length)return;
+ if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();sugI=(sugI+(e.key==="ArrowDown"?1:-1)+li.length)%li.length;li.forEach((x,i)=>x.setAttribute("aria-selected",i===sugI));li[sugI].scrollIntoView({block:"nearest"})}
+ else if(e.key==="Enter"&&sugI>=0){e.preventDefault();elegir(li[sugI].dataset.n)}
+ else if(e.key==="Escape"){$("#rSug").hidden=true}});
+$("#rSug").addEventListener("pointerdown",e=>{const li=e.target.closest("li");if(li){e.preventDefault();elegir(li.dataset.n)}});
+document.addEventListener("pointerdown",e=>{if(!e.target.closest(".sugw"))$("#rSug").hidden=true});
 $("#rAsig").addEventListener("click",e=>{const b=e.target.closest(".chip");if(b){asigSel=b.dataset.a;renderAsig()}});
 $("#rCurso").addEventListener("change",renderAsig);
 function setQty(n){qty=Math.max(1,Math.min(20,n));$("#qVal").textContent=qty;$("#qTxt").textContent="= "+pts(qty)+" punto"}
